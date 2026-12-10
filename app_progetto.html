@@ -1,0 +1,637 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#007BFF">
+<title>Robot Quiz & Statistiche</title>
+<link rel="manifest" href="manifest.json">
+
+<style>
+- { box-sizing: border-box; }
+
+body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    background-color: #c3cfe2;
+    background-image: url('sfondo.jpg');
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: cover;
+    background-attachment: fixed;
+    margin: 0;
+    padding: 20px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+h1, h2, h3 {
+    color: #333;
+    margin: 10px 0;
+}
+
+button {
+    background-color: #007BFF;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    font-size: 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin: 8px;
+    font-weight: bold;
+}
+
+button:hover { background-color: #0056b3; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.card {
+    background: rgba(255,255,255,0.96);
+    padding: 25px;
+    margin: 10px auto;
+    width: 100%;
+    max-width: 420px;
+    border-radius: 12px;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.15);
+}
+
+input {
+    padding: 12px;
+    font-size: 16px;
+    margin: 8px 0;
+    width: 100%;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+.profile-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 8px 0;
+    background: #f8f9fa;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+.profile-row span {
+    font-weight: bold;
+    color: #333;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.profile-buttons {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.btn-open {
+    background-color: #28a745;
+    padding: 6px 12px;
+    font-size: 14px;
+    margin: 0 5px 0 0;
+}
+
+.btn-delete {
+    background-color: #dc3545;
+    padding: 6px 12px;
+    font-size: 14px;
+    margin: 0;
+}
+
+.btn-delete:hover { background-color: #bd2130; }
+
+.correct {
+    color: #28a745;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.error {
+    color: #dc3545;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.total {
+    color: #333;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.hidden { display: none !important; }
+
+#btnReset {
+    background-color: #dc3545;
+    width: 100%;
+    margin: 8px 0;
+}
+
+#btnBack {
+    background-color: #6c757d;
+    width: 100%;
+    margin: 8px 0;
+}
+
+#status {
+    font-weight: bold;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+}
+
+.stats-box {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 15px 0;
+}
+
+@media (max-width: 400px) {
+    body { padding: 10px; }
+    .card { padding: 18px; }
+    .profile-row { padding: 8px; }
+    .btn-open, .btn-delete {
+        padding: 7px;
+        font-size: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- SCHERMATA PROFILI -->
+
+<div id="screenProfiles" class="card">
+
+    <h2>Seleziona Profilo</h2>
+
+    <div id="profilesList"
+         style="max-height:220px; overflow-y:auto; margin-bottom:15px;">
+    </div>
+
+    <input
+        type="text"
+        id="newProfileName"
+        placeholder="Nome nuovo profilo..."
+        maxlength="40"
+        autocomplete="off"
+    >
+
+    <button id="btnAddProfile" style="width:100%;">
+        + Nuovo Profilo
+    </button>
+
+</div>
+
+
+<!-- SCHERMATA STATISTICHE -->
+
+<div id="screenMain" class="card hidden">
+
+    <h1>Statistiche Robot</h1>
+
+    <h3 id="currentProfileTitle" style="color:#007BFF;"></h3>
+
+    <button id="btnConnect" style="width:100%;">
+        Connetti Bluetooth
+    </button>
+
+    <p id="status">Stato: Non connesso</p>
+
+    <div class="stats-box">
+
+        <h2>Punteggio</h2>
+
+        <p>
+            Corrette:
+            <span id="lblCorrette" class="correct">0</span>
+        </p>
+
+        <p>
+            Errate:
+            <span id="lblErrate" class="error">0</span>
+        </p>
+
+        <p>
+            Totale:
+            <span id="lblTotale" class="total">0</span>
+        </p>
+
+        <button id="btnReset">Azzera Statistiche</button>
+
+    </div>
+
+    <button id="btnBack">Cambia Profilo</button>
+
+</div>
+
+
+<script>
+
+// CONFIGURAZIONE
+
+const STORAGE_KEY = 'robot_children';
+
+const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const CHARACTERISTIC_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb';
+
+let bluetoothDevice = null;
+let rxCharacteristic = null;
+let activeProfile = null;
+let profiles = {};
+
+
+// ELEMENTI HTML
+
+const screenProfiles = document.getElementById('screenProfiles');
+const screenMain = document.getElementById('screenMain');
+const profilesList = document.getElementById('profilesList');
+const newProfileName = document.getElementById('newProfileName');
+
+const btnAddProfile = document.getElementById('btnAddProfile');
+const btnConnect = document.getElementById('btnConnect');
+const btnBack = document.getElementById('btnBack');
+const btnReset = document.getElementById('btnReset');
+
+const currentProfileTitle = document.getElementById('currentProfileTitle');
+
+const lblCorrette = document.getElementById('lblCorrette');
+const lblErrate = document.getElementById('lblErrate');
+const lblTotale = document.getElementById('lblTotale');
+
+const statusEl = document.getElementById('status');
+
+
+// CARICAMENTO PROFILI
+
+function loadProfiles() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        const data = saved ? JSON.parse(saved) : {};
+
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            profiles = {};
+            return;
+        }
+
+        profiles = data;
+
+        Object.keys(profiles).forEach(name => {
+            const p = profiles[name];
+
+            if (!p || typeof p !== 'object') {
+                profiles[name] = {};
+            }
+
+            profiles[name].corrette = Number(profiles[name].corrette) || 0;
+            profiles[name].errate = Number(profiles[name].errate) || 0;
+            profiles[name].totale = Number(profiles[name].totale) || 0;
+        });
+
+    } catch (error) {
+        console.error(error);
+        profiles = {};
+        alert("Errore nella lettura dei profili salvati.");
+    }
+}
+
+
+// SALVATAGGIO
+
+function saveProfiles() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(profiles));
+        return true;
+    } catch (error) {
+        console.error(error);
+        alert("Impossibile salvare i dati.");
+        return false;
+    }
+}
+
+
+// AGGIORNAMENTO STATISTICHE
+
+function updateStats() {
+    if (!activeProfile || !profiles[activeProfile]) return;
+
+    const p = profiles[activeProfile];
+
+    lblCorrette.textContent = p.corrette;
+    lblErrate.textContent = p.errate;
+    lblTotale.textContent = p.totale;
+}
+
+
+// VISUALIZZA PROFILI
+
+function renderProfiles() {
+    profilesList.innerHTML = '';
+
+    const names = Object.keys(profiles);
+
+    if (names.length === 0) {
+        const message = document.createElement('p');
+        message.textContent = 'Nessun profilo salvato.';
+        message.style.color = '#777';
+        message.style.fontSize = '14px';
+        message.style.textAlign = 'center';
+        profilesList.appendChild(message);
+        return;
+    }
+
+    names.forEach(name => {
+        const row = document.createElement('div');
+        row.className = 'profile-row';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = name;
+
+        const btnGroup = document.createElement('div');
+        btnGroup.className = 'profile-buttons';
+
+        const btnSelect = document.createElement('button');
+        btnSelect.textContent = 'Apri';
+        btnSelect.className = 'btn-open';
+        btnSelect.addEventListener('click', () => selectProfile(name));
+
+        const btnDelete = document.createElement('button');
+        btnDelete.textContent = 'Elimina';
+        btnDelete.className = 'btn-delete';
+        btnDelete.addEventListener('click', () => deleteProfile(name));
+
+        btnGroup.appendChild(btnSelect);
+        btnGroup.appendChild(btnDelete);
+
+        row.appendChild(nameSpan);
+        row.appendChild(btnGroup);
+
+        profilesList.appendChild(row);
+    });
+}
+
+
+// NUOVO PROFILO
+
+function addNewProfile() {
+    const name = newProfileName.value.trim();
+
+    if (!name) {
+        alert("Inserisci il nome del profilo.");
+        newProfileName.focus();
+        return;
+    }
+
+    if (profiles[name]) {
+        alert("Questo profilo esiste già.");
+        return;
+    }
+
+    profiles[name] = {
+        corrette: 0,
+        errate: 0,
+        totale: 0
+    };
+
+    if (!saveProfiles()) {
+        delete profiles[name];
+        return;
+    }
+
+    newProfileName.value = '';
+    renderProfiles();
+}
+
+btnAddProfile.addEventListener('click', addNewProfile);
+
+newProfileName.addEventListener('keydown', event => {
+    if (event.key === 'Enter') addNewProfile();
+});
+
+
+// ELIMINA PROFILO
+
+function deleteProfile(name) {
+    if (!confirm("Vuoi davvero eliminare il profilo di " + name + "?")) {
+        return;
+    }
+
+    const oldProfile = profiles[name];
+
+    delete profiles[name];
+
+    if (!saveProfiles()) {
+        profiles[name] = oldProfile;
+        return;
+    }
+
+    if (activeProfile === name) {
+        activeProfile = null;
+    }
+
+    renderProfiles();
+}
+
+
+// SELEZIONA PROFILO
+
+function selectProfile(name) {
+    if (!profiles[name]) return;
+
+    activeProfile = name;
+
+    currentProfileTitle.textContent = 'Profilo: ' + name;
+
+    updateStats();
+
+    screenProfiles.classList.add('hidden');
+    screenMain.classList.remove('hidden');
+}
+
+
+// CAMBIA PROFILO
+
+btnBack.addEventListener('click', () => {
+    activeProfile = null;
+
+    screenMain.classList.add('hidden');
+    screenProfiles.classList.remove('hidden');
+
+    renderProfiles();
+});
+
+
+// STATO BLUETOOTH
+
+function setBluetoothStatus(message, color) {
+    statusEl.textContent = message;
+    statusEl.style.color = color;
+}
+
+
+// DISCONNESSIONE
+
+function handleDisconnect() {
+    rxCharacteristic = null;
+
+    setBluetoothStatus('Stato: Disconnesso dal robot', 'red');
+
+    btnConnect.disabled = false;
+    btnConnect.textContent = 'Riconnetti Bluetooth';
+}
+
+
+// CONNESSIONE BLUETOOTH
+
+btnConnect.addEventListener('click', async () => {
+
+    if (!navigator.bluetooth) {
+        setBluetoothStatus(
+            'Errore: Bluetooth non supportato. Usa Chrome con HTTPS.',
+            'red'
+        );
+        return;
+    }
+
+    if (bluetoothDevice && bluetoothDevice.gatt.connected) {
+        setBluetoothStatus('Stato: Già connesso!', 'green');
+        return;
+    }
+
+    try {
+        btnConnect.disabled = true;
+
+        setBluetoothStatus('Ricerca dispositivi...', 'orange');
+
+        if (!bluetoothDevice) {
+            bluetoothDevice = await navigator.bluetooth.requestDevice({
+                acceptAllDevices: true,
+                optionalServices: [SERVICE_UUID]
+            });
+
+            bluetoothDevice.addEventListener(
+                'gattserverdisconnected',
+                handleDisconnect
+            );
+        }
+
+        setBluetoothStatus('Connessione in corso...', 'orange');
+
+        const server = await bluetoothDevice.gatt.connect();
+
+        const service = await server.getPrimaryService(SERVICE_UUID);
+
+        rxCharacteristic = await service.getCharacteristic(
+            CHARACTERISTIC_UUID
+        );
+
+        await rxCharacteristic.startNotifications();
+
+        rxCharacteristic.removeEventListener(
+            'characteristicvaluechanged',
+            handleDataReceived
+        );
+
+        rxCharacteristic.addEventListener(
+            'characteristicvaluechanged',
+            handleDataReceived
+        );
+
+        setBluetoothStatus('Stato: Connesso!', 'green');
+
+        btnConnect.textContent = 'Bluetooth Connesso';
+
+    } catch (error) {
+        console.error('Errore Bluetooth:', error);
+
+        setBluetoothStatus('Errore Bluetooth: ' + error.message, 'red');
+
+        btnConnect.textContent = 'Connetti Bluetooth';
+
+    } finally {
+        btnConnect.disabled = false;
+    }
+
+});
+
+
+// RICEZIONE DATI DAL ROBOT
+
+function handleDataReceived(event) {
+    if (!activeProfile || !profiles[activeProfile]) return;
+
+    const value = event.target.value;
+    const receivedText = new TextDecoder().decode(value).trim().toUpperCase();
+
+    const p = profiles[activeProfile];
+
+    if (receivedText.includes('OK')) {
+        p.corrette++;
+        p.totale++;
+
+    } else if (receivedText.includes('ERR')) {
+        p.errate++;
+        p.totale++;
+
+    } else {
+        return;
+    }
+
+    saveProfiles();
+    updateStats();
+}
+
+
+// AZZERA STATISTICHE
+
+btnReset.addEventListener('click', () => {
+    if (!activeProfile || !profiles[activeProfile]) return;
+
+    if (!confirm('Vuoi azzerare le statistiche di ' + activeProfile + '?')) {
+        return;
+    }
+
+    const oldStats = { ...profiles[activeProfile] };
+
+    profiles[activeProfile] = {
+        corrette: 0,
+        errate: 0,
+        totale: 0
+    };
+
+    if (!saveProfiles()) {
+        profiles[activeProfile] = oldStats;
+        return;
+    }
+
+    updateStats();
+});
+
+
+// AVVIO
+
+loadProfiles();
+renderProfiles();
+
+
+// SERVICE WORKER
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+            .then(() => console.log('Service Worker registrato correttamente!'))
+            .catch(error => console.error('Errore Service Worker:', error));
+    });
+}
+
+</script>
+
+</body>
+</html>

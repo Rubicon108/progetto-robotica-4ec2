@@ -1,0 +1,4 @@
+database:passward progetto 4EC2
+percorsso work :C:\Users\4EC2\Documents\Codex\2026-12-09\in\work
+id database :progetto e paqdkegquaetkjqxjlbo
+passward pubblica database:sb_publishable_Qv_m0J0YQsHO-p-T5jJFnA_BJKq6emU
