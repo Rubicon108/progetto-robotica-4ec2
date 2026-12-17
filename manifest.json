@@ -1,20 +1,17 @@
 {
-  "name": "Robot Quiz e Statistiche",
-  "short_name": "RobotQuiz",
-  "start_url": "./index.html",
+  "name": "RoboAmico - Statistiche",
+  "short_name": "RoboAmico",
+  "start_url": "./app_progetto.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#c3cfe2",
-  "theme_color": "#007BFF",
+  "background_color": "#eef6ef",
+  "theme_color": "#146b67",
   "icons": [
     {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }
