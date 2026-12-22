@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robot-quiz-v3';
+const CACHE_NAME = 'robot-quiz-v4';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -8,6 +8,7 @@ self.addEventListener('install', (e) => {
         './app_progetto.html',
         './supabase-config.js',
         './manifest.json',
+        './favicon.ico',
         './icon.svg',
         './sfondo.jpg'
       ]);
