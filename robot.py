@@ -9,6 +9,10 @@ import random
 import hashlib
 import threading
 import subprocess
+import json
+import urllib.request
+
+from supabase_config import SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, ROBOT_PROFILE, ROBOT_QUIZ
 
 import pygame
 import serial
@@ -76,6 +80,59 @@ def invia_arduino(comando):
 
 # --- WEB APP MONITOR ---
 app = Flask(__name__)
+
+
+def _supabase_request(path, payload):
+    """Invia una richiesta REST con la chiave pubblicabile e RLS Supabase."""
+    url = SUPABASE_URL.rstrip("/") + "/rest/v1/" + path
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": f"Bearer {SUPABASE_PUBLISHABLE_KEY}",
+            "Content-Type": "application/json",
+            "Prefer": "resolution=ignore-duplicates,return=minimal",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        response.read()
+
+
+def prepara_sync_supabase():
+    """Crea il profilo e il quiz configurati se non sono già presenti."""
+    _supabase_request("robot_profiles?on_conflict=name", {"name": ROBOT_PROFILE})
+    _supabase_request(
+        "robot_quizzes?on_conflict=profile_name,name",
+        {"profile_name": ROBOT_PROFILE, "name": ROBOT_QUIZ},
+    )
+
+
+def salva_risultato_supabase(categoria, domanda, risposta, corretto):
+    """Salva una risposta del robot; una chiamata separata non blocca Pygame."""
+    try:
+        prepara_sync_supabase()
+        payload = {
+            "profile_name": ROBOT_PROFILE,
+            "quiz_name": ROBOT_QUIZ,
+            "category": str(categoria),
+            "question": str(domanda),
+            "answer": str(risposta),
+            "is_correct": bool(corretto),
+        }
+        _supabase_request("robot_results", payload)
+    except Exception as error:
+        print(f"Sincronizzazione Supabase non riuscita: {error}")
+
+
+def avvia_sync_supabase(categoria, domanda, risposta, corretto):
+    threading.Thread(
+        target=salva_risultato_supabase,
+        args=(categoria, domanda, risposta, corretto),
+        daemon=True,
+    ).start()
 
 dati_monitoraggio = {
     "lingua": LINGUA.upper(),
@@ -517,6 +574,13 @@ while in_esecuzione:
                         "risposta_data": risposta_scelta,
                         "corretto": esito,
                     })
+
+                    avvia_sync_supabase(
+                        es_attuale["cat"],
+                        es_attuale["domanda"],
+                        risposta_scelta,
+                        esito,
+                    )
 
                     if esito:
                         messaggio_feedback, colore_feedback = MSG["ok"], VERDE_SUCCESSO
